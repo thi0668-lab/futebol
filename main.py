@@ -13,44 +13,68 @@ alertados = set()
 def enviar_msg(texto):
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
     try:
-        scraper.post(url, json={'chat_id': CHAT_ID, 'text': texto, 'parse_mode': 'Markdown'}, timeout=10)
-    except:
-        pass
+        scraper.post(url, json={
+            'chat_id': CHAT_ID,
+            'text': texto
+        }, timeout=10)
+    except Exception as e:
+        print("Erro ao enviar mensagem:", e)
 
 def monitor():
-    enviar_msg("🔓 *ROBÔ LIBERTADO!* \nRodando sem limites e sem bloqueios.")
-    
+    enviar_msg("🚀 Robô iniciado - modo TESTE (cantos >= 1)")
+
     while True:
         try:
-            # Esta URL funciona perfeitamente fora do PythonAnywhere
-            res = scraper.get("https://futebol-liberado-api.vercel.app/api/livescore", timeout=20).json()
-            
-            for jogo in res.get('matches', []):
-                minuto = int(jogo.get('minute', 0))
+            res = scraper.get(
+                "https://futebol-liberado-api.vercel.app/api/livescore",
+                timeout=20
+            ).json()
+
+            jogos = res.get('matches', [])
+            print(f"Jogos encontrados: {len(jogos)}")
+
+            for jogo in jogos:
+
+                # minuto seguro (corrige 45+2 etc)
+                minuto_raw = str(jogo.get('minute', '0'))
+                try:
+                    minuto = int(minuto_raw.split('+')[0])
+                except:
+                    minuto = 0
+
                 placar = jogo.get('score', "0-0")
                 fid = jogo.get('id')
-                
-                if placar == "0-0":
-                    # Suas Janelas de Ouro
-                    if (28 <= minuto <= 31) or (73 <= minuto <= 76):
-                        if fid not in alertados:
-                            cantos = int(jogo.get('corners', 0) or 0)
-                            atq_p = int(jogo.get('dangerous_attacks', 0) or 0)
-                            chutes = int(jogo.get('total_shots', 0) or 0)
-                            xg = float(jogo.get('xg', 0.0) or 0.0)
 
-                            # Lógica OU: Se bater qualquer um, avisa!
-                            if cantos >= 1 or atq_p >= 25 or chutes >= 6 or xg >= 1.0:
-                                msg = (f"🔥 *OPORTUNIDADE* (0x0)\n"
-                                       f"🏟️ {jogo['home']} x {jogo['away']}\n"
-                                       f"⏱️ Tempo: {minuto}'\n"
-                                       f"🚩 Cantos: {cantos} | ⚔️ Atq: {atq_p}\n"
-                                       f"📈 xG: {xg:.2f}")
+                # condição principal
+                if placar == "0-0":
+                    if (28 <= minuto <= 32) or (73 <= minuto <= 77):
+
+                        if fid not in alertados:
+
+                            cantos = int(jogo.get('corners') or 0)
+
+                            # 🔥 TESTE SIMPLES
+                            if cantos >= 1:
+
+                                msg = (
+                                    f"🔥 TESTE - OPORTUNIDADE\n"
+                                    f"{jogo.get('home')} x {jogo.get('away')}\n"
+                                    f"Minuto: {minuto}'\n"
+                                    f"Cantos: {cantos}"
+                                )
+
+                                print("ALERTA ENVIADO:", msg)
                                 enviar_msg(msg)
                                 alertados.add(fid)
-            
-            time.sleep(40) 
+
+            # limpa memória se crescer muito
+            if len(alertados) > 500:
+                alertados.clear()
+
+            time.sleep(40)
+
         except Exception as e:
+            print("Erro geral:", e)
             time.sleep(15)
 
 if __name__ == "__main__":
